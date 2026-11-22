@@ -104,12 +104,12 @@ func (c *Config) Validate() error {
 	for pName, p := range c.Providers {
 		autoDiscoverCount := 0
 		for _, ep := range p.Endpoints {
-			if ep.Auth != nil && ep.Auth.AutoDiscoverModels {
+			if ep.Auth != nil && (ep.Auth.AutoDiscoverModels || ep.Auth.ModelDiscoveryInterval != "") {
 				autoDiscoverCount++
 			}
 		}
 		if autoDiscoverCount > 1 {
-			return fmt.Errorf("provider %q may enable auth.auto_discover_models on at most one endpoint", pName)
+			return fmt.Errorf("provider %q may enable model discovery on at most one endpoint", pName)
 		}
 		for i, ep := range p.Endpoints {
 			if ep.URL == "" {
@@ -122,6 +122,12 @@ func (c *Config) Validate() error {
 				return fmt.Errorf("provider %q endpoint %d is missing API definition", pName, i)
 			}
 			if ep.Auth != nil {
+				if ep.Auth.ModelDiscoveryInterval != "" {
+					d, err := time.ParseDuration(ep.Auth.ModelDiscoveryInterval)
+					if err != nil || d <= 0 {
+						return fmt.Errorf("provider %q endpoint %d has invalid auth.model_discovery_interval %q", pName, i, ep.Auth.ModelDiscoveryInterval)
+					}
+				}
 				if ep.Auth.Type != "chatgpt" {
 					return fmt.Errorf("provider %q endpoint %d has unsupported auth.type %q", pName, i, ep.Auth.Type)
 				}

@@ -83,7 +83,7 @@ providers:
   #       auth:
   #         type: "chatgpt"
   #         credentials_file: "openai-chatgpt.json" # relative to -data-dir (container default: /data)
-  #         auto_discover_models: true # optional; fetches visible slugs at startup
+  #         model_discovery_interval: 2h # refresh on model-list requests after this interval
   #       models: {}
 
   anthropic:

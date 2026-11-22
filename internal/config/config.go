@@ -83,9 +83,10 @@ type Endpoint struct {
 
 // EndpointAuth configures an endpoint's non-header authentication.
 type EndpointAuth struct {
-	Type               string `yaml:"type"`
-	CredentialsFile    string `yaml:"credentials_file"`
-	AutoDiscoverModels bool   `yaml:"auto_discover_models,omitempty"`
+	Type                   string `yaml:"type"`
+	CredentialsFile        string `yaml:"credentials_file"`
+	AutoDiscoverModels     bool   `yaml:"auto_discover_models,omitempty"`
+	ModelDiscoveryInterval string `yaml:"model_discovery_interval,omitempty"`
 }
 
 // RateLimit configures the optional local TPM queue for an endpoint.

@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mayer-tech/llmbrane/internal/anthropicparams"
@@ -31,17 +32,40 @@ type OutboundAdapter interface {
 
 // Gateway orchestrates inbound and outbound adapters.
 type Gateway struct {
-	cfg         *config.Config
-	adapters    map[string]OutboundAdapter
-	rateLimiter *ratelimit.Manager
+	cfg              *config.Config
+	adapters         map[string]OutboundAdapter
+	rateLimiter      *ratelimit.Manager
+	discoveryMu      sync.RWMutex
+	discovered       map[string]discoveredModels
+	refreshMu        sync.Mutex
+	discoveryEntries []discoveryEntry
+}
+
+type discoveredModels struct {
+	endpoint int
+	models   map[string]bool
+}
+
+func (g *Gateway) setDiscoveredModels(provider string, endpoint int, models []string) {
+	set := make(map[string]bool, len(models))
+	for _, model := range models {
+		set[model] = true
+	}
+	g.discoveryMu.Lock()
+	defer g.discoveryMu.Unlock()
+	if g.discovered == nil {
+		g.discovered = make(map[string]discoveredModels)
+	}
+	g.discovered[provider] = discoveredModels{endpoint: endpoint, models: set}
 }
 
 // NewGateway creates a new Core Gateway.
 func NewGateway(cfg *config.Config) *Gateway {
 	return &Gateway{
-		cfg:         cfg,
-		adapters:    make(map[string]OutboundAdapter),
-		rateLimiter: ratelimit.NewManager(),
+		cfg:              cfg,
+		adapters:         make(map[string]OutboundAdapter),
+		rateLimiter:      ratelimit.NewManager(),
+		discoveryEntries: discoveryEntries(cfg),
 	}
 }
 
@@ -56,8 +80,9 @@ func (g *Gateway) HasOutboundAdapter(apiShape string) bool {
 	return ok && adapter != nil
 }
 
-// ConfiguredModels returns a list of all model names and aliases defined in the configuration.
-func (g *Gateway) ConfiguredModels() []string {
+// ConfiguredModels refreshes stale discovery results and returns all model names and aliases.
+func (g *Gateway) ConfiguredModels(ctx context.Context) []string {
+	g.refreshDiscoveredModels(ctx, false)
 	modelsMap := make(map[string]bool)
 
 	// Add all explicitly defined models
@@ -68,6 +93,14 @@ func (g *Gateway) ConfiguredModels() []string {
 			}
 		}
 	}
+
+	g.discoveryMu.RLock()
+	for provider, discovery := range g.discovered {
+		for model := range discovery.models {
+			modelsMap[fmt.Sprintf("%s/%s", provider, model)] = true
+		}
+	}
+	g.discoveryMu.RUnlock()
 
 	// Add all aliases
 	for aliasName := range g.cfg.Aliases {
@@ -136,6 +169,15 @@ func (g *Gateway) ResolveRoute(modelName string) (*ResolvedRoute, error) {
 		}
 	}
 
+	if foundEndpoint == nil {
+		g.discoveryMu.RLock()
+		discovery, ok := g.discovered[providerName]
+		if ok && discovery.models[model] && discovery.endpoint >= 0 && discovery.endpoint < len(provider.Endpoints) {
+			foundEndpoint = &provider.Endpoints[discovery.endpoint]
+			targetModel = model
+		}
+		g.discoveryMu.RUnlock()
+	}
 	if foundEndpoint == nil {
 		return nil, fmt.Errorf("model %s not found in provider %s", model, providerName)
 	}

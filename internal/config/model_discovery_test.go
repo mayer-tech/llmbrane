@@ -6,6 +6,23 @@ import (
 	"github.com/mayer-tech/llmbrane/internal/config"
 )
 
+func TestModelDiscoveryIntervalValidation(t *testing.T) {
+	for _, tt := range []struct {
+		interval string
+		valid    bool
+	}{{"2h", true}, {"30m", true}, {"0s", false}, {"-1h", false}, {"invalid", false}} {
+		t.Run(tt.interval, func(t *testing.T) {
+			cfg := config.Config{Providers: map[string]config.Provider{"p": {Endpoints: []config.Endpoint{{
+				API: "openai-responses", URL: "https://api.openai.com/v1/responses",
+				Auth: &config.EndpointAuth{Type: "chatgpt", CredentialsFile: "credentials.json", ModelDiscoveryInterval: tt.interval},
+			}}}}}
+			if err := cfg.Validate(); (err == nil) != tt.valid {
+				t.Fatalf("validation error: %v", err)
+			}
+		})
+	}
+}
+
 func TestChatGPTDiscoveryValidation(t *testing.T) {
 	endpoint := config.Endpoint{API: "openai-responses", URL: "https://api.openai.com/v1/responses", Auth: &config.EndpointAuth{Type: "chatgpt", CredentialsFile: "credentials.json", AutoDiscoverModels: true}}
 	tests := []struct {

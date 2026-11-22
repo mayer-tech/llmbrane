@@ -1,11 +1,38 @@
 package core
 
 import (
+	"context"
 	"testing"
 
 	"github.com/mayer-tech/llmbrane/internal/canonical"
 	"github.com/mayer-tech/llmbrane/internal/config"
 )
+
+type discoveryTestAdapter struct {
+	OutboundAdapter
+	fetch func(context.Context, config.Endpoint) ([]string, error)
+}
+
+func (a discoveryTestAdapter) DiscoverModels(ctx context.Context, endpoint config.Endpoint) ([]string, error) {
+	return a.fetch(ctx, endpoint)
+}
+
+func TestConfiguredModelsRefreshesBeforeListing(t *testing.T) {
+	cfg := &config.Config{Providers: map[string]config.Provider{"provider": {Endpoints: []config.Endpoint{{API: "test", Auth: &config.EndpointAuth{ModelDiscoveryInterval: "2h"}}}}}}
+	gateway := NewGateway(cfg)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	gateway.RegisterOutboundAdapter("test", discoveryTestAdapter{fetch: func(got context.Context, _ config.Endpoint) ([]string, error) {
+		if got != ctx {
+			t.Error("refresh did not receive the request context")
+		}
+		return []string{"model"}, nil
+	}})
+	models := gateway.ConfiguredModels(ctx)
+	if len(models) != 1 || models[0] != "provider/model" {
+		t.Fatalf("expected refreshed model, got %v", models)
+	}
+}
 
 func TestDetermineRequiredCapabilities(t *testing.T) {
 	tests := []struct {

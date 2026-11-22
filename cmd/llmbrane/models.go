@@ -39,7 +39,7 @@ func registerModelsRoute(mux *http.ServeMux, gateway *core.Gateway, inference ma
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
-		names := gateway.ConfiguredModels()
+		names := gateway.ConfiguredModels(r.Context())
 		sort.Strings(names)
 		models := make([]listedModel, 0, len(names))
 		for _, name := range names {

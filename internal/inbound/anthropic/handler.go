@@ -44,7 +44,7 @@ func (h *Handler) HandleListModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	configuredModels := h.gateway.ConfiguredModels()
+	configuredModels := h.gateway.ConfiguredModels(r.Context())
 
 	models := make([]Model, 0, len(configuredModels))
 	for _, m := range configuredModels {

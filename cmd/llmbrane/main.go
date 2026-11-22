@@ -54,7 +54,6 @@ func main() {
 		log.Fatalf("failed to initialize ChatGPT host: %v", err)
 	}
 	resolveChatGPTCredentialPaths(cfg, *dataDir)
-	discoverChatGPTModels(context.Background(), cfg)
 
 	// Initialize Logger
 	logger.Init(cfg.Logging.Level)
@@ -118,6 +117,7 @@ func main() {
 	gateway.RegisterOutboundAdapter("openai-responses", outbound_openairesponses.NewAdapterWithPolicy(requestTimeout, transport, retryPolicy))
 	gateway.RegisterOutboundAdapter("anthropic-messages", outbound_anthropic.NewAdapterWithPolicy(requestTimeout, transport, retryPolicy))
 	gateway.RegisterOutboundAdapter("bedrock-converse", outbound_bedrock.NewAdapterWithPolicy(requestTimeout, transport, retryPolicy))
+	gateway.InitializeModelDiscovery(context.Background())
 
 	// Setup Inbound Handlers
 	openaiHandler := inbound_openai.NewHandler(gateway)
