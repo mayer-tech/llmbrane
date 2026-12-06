@@ -67,6 +67,7 @@ func (t *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error
 		requestBody:   requestBody,
 		contentLength: resp.ContentLength,
 		stream:        strings.EqualFold(strings.TrimSpace(mediaType), "text/event-stream"),
+		unknownType:   strings.TrimSpace(mediaType) == "",
 		firstLine:     true,
 	}
 	if writer, ok := resp.Body.(io.Writer); ok {
@@ -146,6 +147,7 @@ type responseRecorder struct {
 	requestBody   *requestRecorder
 	contentLength int64
 	stream        bool
+	unknownType   bool
 
 	mu         sync.Mutex
 	finalized  bool
@@ -215,15 +217,16 @@ func (r *responseRecorder) capture(p []byte) {
 		p = p[:remaining]
 	}
 	r.captured += len(p)
-	if r.stream {
+	if !r.stream {
+		r.buf = append(r.buf, p...)
+	}
+	if r.stream || r.unknownType {
 		for _, b := range p {
 			r.captureSSEByte(b)
 			if r.overflow {
 				break
 			}
 		}
-	} else {
-		r.buf = append(r.buf, p...)
 	}
 	if limited {
 		r.overflow = true
@@ -293,6 +296,7 @@ func (r *responseRecorder) processSSELine() {
 // after the known content length has been consumed without an error.
 func (r *responseRecorder) finish(complete bool) {
 	r.finalized = true
+	r.entry.ResponseTruncated = r.overflow
 	if !r.stream && complete && !r.failed && !r.overflow && json.Valid(r.buf) {
 		r.entry.ResponseBody = json.RawMessage(r.buf)
 	}

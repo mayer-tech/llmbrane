@@ -107,26 +107,27 @@ func Enabled() bool {
 
 // Entry is a single debug log record.
 type Entry struct {
-	Timestamp       string            `json:"ts"`
-	Direction       string            `json:"dir"`
-	RequestID       string            `json:"request_id,omitempty"`
-	ConversationID  string            `json:"conversation_id,omitempty"`
-	Method          string            `json:"method,omitempty"`
-	Path            string            `json:"path,omitempty"`
-	URL             string            `json:"url,omitempty"`
-	Provider        string            `json:"provider,omitempty"`
-	Model           string            `json:"model,omitempty"`
-	Headers         map[string]string `json:"headers,omitempty"`
-	Body            json.RawMessage   `json:"body,omitempty"`
-	Status          int               `json:"status,omitempty"`
-	ResponseHeaders map[string]string `json:"response_headers,omitempty"`
-	ResponseBody    json.RawMessage   `json:"response_body,omitempty"`
-	DurationMs      int64             `json:"duration_ms,omitempty"`
-	StreamEvents    []json.RawMessage `json:"stream_events,omitempty"`
-	Error           string            `json:"error,omitempty"`
-	fileID          string
-	filePrefix      string
-	groupIdentity   string
+	Timestamp         string            `json:"ts"`
+	Direction         string            `json:"dir"`
+	RequestID         string            `json:"request_id,omitempty"`
+	ConversationID    string            `json:"conversation_id,omitempty"`
+	Method            string            `json:"method,omitempty"`
+	Path              string            `json:"path,omitempty"`
+	URL               string            `json:"url,omitempty"`
+	Provider          string            `json:"provider,omitempty"`
+	Model             string            `json:"model,omitempty"`
+	Headers           map[string]string `json:"headers,omitempty"`
+	Body              json.RawMessage   `json:"body,omitempty"`
+	Status            int               `json:"status,omitempty"`
+	ResponseHeaders   map[string]string `json:"response_headers,omitempty"`
+	ResponseBody      json.RawMessage   `json:"response_body,omitempty"`
+	DurationMs        int64             `json:"duration_ms,omitempty"`
+	StreamEvents      []json.RawMessage `json:"stream_events,omitempty"`
+	ResponseTruncated bool              `json:"response_truncated,omitempty"`
+	Error             string            `json:"error,omitempty"`
+	fileID            string
+	filePrefix        string
+	groupIdentity     string
 }
 
 // Write appends an entry to <first-request-timestamp>_<id>_<direction>.jsonl.
